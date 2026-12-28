@@ -32,10 +32,25 @@
     ${prev.lib.concatMapStringsSep "\n" (crate: "ln -s ${crate} $out/${crate.name}") crates}
   '';
 
-  buildGit = mesaPkg:
+  overrideDirectxHeaders = pkgs:
+    if prev.lib.versionOlder pkgs.directx-headers.version "1.620.2"
+    then
+      pkgs.directx-headers.overrideAttrs {
+        version = "1.620.2";
+        src = pkgs.fetchFromGitHub {
+          owner = "microsoft";
+          repo = "DirectX-Headers";
+          rev = "v1.620.2";
+          hash = "sha256-o6FvnPSk+02/Q2Wwhmyc7y97A9OD03VEB+ybMV7jgS4=";
+        };
+      }
+    else pkgs.directx-headers;
+
+  buildGit = pkgs: mesaPkg:
     (mesaPkg.override {
       # drop virtio (don't use this as a guest)
       vulkanDrivers = builtins.filter (d: d != "virtio") mesaPkg.vulkanDrivers;
+      directx-headers = overrideDirectxHeaders pkgs;
     }).overrideAttrs (old: {
       pname = "mesa-git";
       version = gitVersion;
@@ -51,9 +66,9 @@
           then "-Damd-options=use-llvm,virtio"
           else flag
       ) (old.mesonFlags or []);
-      patches = (old.patches or []) ++ patchFn final;
+      patches = builtins.filter builtins.isPath (old.patches or []) ++ patchFn final;
     });
 in {
-  mesa_git = buildGit prev.mesa;
-  mesa32_git = buildGit prev.pkgsi686Linux.mesa;
+  mesa_git = buildGit prev prev.mesa;
+  mesa32_git = buildGit prev.pkgsi686Linux prev.pkgsi686Linux.mesa;
 }
