@@ -46,11 +46,29 @@
       }
     else pkgs.directx-headers;
 
+  patchedBindgen = pkgs:
+    if pkgs.rust-bindgen-unwrapped.version == "0.73.2"
+    then
+      pkgs.rust-bindgen.override {
+        rust-bindgen-unwrapped = pkgs.rust-bindgen-unwrapped.overrideAttrs (old: {
+          patches =
+            (old.patches or [])
+            ++ [
+              (pkgs.fetchurl {
+                url = "https://github.com/rust-lang/rust-bindgen/commit/296449e41098847039e091e304404436d9b2144a.diff";
+                hash = "sha256-9yoRDAHleYe7cDqkpLpzxhs89l0PjYuO8lMorNoIh0g=";
+              })
+            ];
+        });
+      }
+    else pkgs.rust-bindgen;
+
   buildGit = pkgs: mesaPkg:
     (mesaPkg.override {
       # drop virtio (don't use this as a guest) and gfxstream (removed upstream)
       vulkanDrivers = builtins.filter (d: !(builtins.elem d ["virtio" "gfxstream"])) mesaPkg.vulkanDrivers;
       directx-headers = overrideDirectxHeaders pkgs;
+      rust-bindgen = patchedBindgen pkgs.buildPackages;
     }).overrideAttrs (old: {
       pname = "mesa-git";
       version = gitVersion;
