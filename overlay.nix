@@ -48,8 +48,8 @@
 
   buildGit = pkgs: mesaPkg:
     (mesaPkg.override {
-      # drop virtio (don't use this as a guest)
-      vulkanDrivers = builtins.filter (d: d != "virtio") mesaPkg.vulkanDrivers;
+      # drop virtio (don't use this as a guest) and gfxstream (removed upstream)
+      vulkanDrivers = builtins.filter (d: !(builtins.elem d ["virtio" "gfxstream"])) mesaPkg.vulkanDrivers;
       directx-headers = overrideDirectxHeaders pkgs;
     }).overrideAttrs (old: {
       pname = "mesa-git";
